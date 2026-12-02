@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lib Staff Catalog Search</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1f2a1f; --muted: #6b756b; --line: #dedbd2;
+    --accent: #2f6b3a; --accent-ink: #ffffff; --sale: #b4411c; --sale-bg: #fbeae3; --new: #1d5fa8; --new-bg: #e5eefa;
+    --chip: #eef0e9; --hover: #f1f4ec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161a16; --panel: #1f251f; --ink: #e6ebe4; --muted: #94a094; --line: #343c34;
+      --accent: #6fbf7c; --accent-ink: #11190f; --sale: #f08a63; --sale-bg: #3a2218; --new: #7fb3ee; --new-bg: #17283d;
+      --chip: #2a322a; --hover: #263026;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 14px 20px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  h1 { font-size: 20px; margin: 0; }
+  .meta { color: var(--muted); font-size: 12.5px; }
+  .controls { padding: 6px 20px 12px; display: grid; gap: 10px; position: sticky; top: 0; background: var(--bg); z-index: 5; border-bottom: 1px solid var(--line); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  input[type=search], input[type=text], input[type=number], select {
+    font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+  }
+  #q { flex: 1 1 340px; min-width: 220px; font-size: 15px; padding: 9px 11px; }
+  #brand, #cat, #sec { width: 200px; max-width: 100%; }
+  [hidden] { display: none !important; }
+  input[type=number].pr { width: 80px; }
+  label.chk { display: inline-flex; gap: 5px; align-items: center; background: var(--chip); border-radius: 999px; padding: 4px 11px; cursor: pointer; user-select: none; }
+  label.chk input { margin: 0; accent-color: var(--accent); }
+  label.chk:has(input:checked) { background: var(--accent); color: var(--accent-ink); }
+  button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.08); }
+  .count { font-weight: 600; }
+  .push { margin-left: auto; }
+  .wrap { padding: 0 20px 40px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); margin-top: 12px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; background: var(--panel); position: sticky; top: var(--hdr, 118px); z-index: 4; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th .arr { opacity: .35; margin-left: 3px; }
+  th.sorted .arr { opacity: 1; color: var(--accent); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.item:hover td { background: var(--hover); cursor: pointer; }
+  tr.item.picked td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .pname { font-weight: 550; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; margin-left: 5px; vertical-align: 1px; font-weight: 600; }
+  .b-sale { background: var(--sale-bg); color: var(--sale); }
+  .b-new { background: var(--new-bg); color: var(--new); }
+  .sale { color: var(--sale); font-weight: 650; }
+  .dim { color: var(--muted); }
+  .qty { width: 58px; text-align: center; padding: 5px 4px; }
+  tr.detail td { background: var(--hover); padding: 10px 14px 14px; }
+  .dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 24px; }
+  .dgrid b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  .pager { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 14px; color: var(--muted); }
+  .pager button:disabled { opacity: .4; cursor: default; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); padding: 0; width: min(900px, 96vw); max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg { display: grid; grid-template-rows: auto 1fr auto; max-height: 90vh; }
+  .dlg > div { padding: 14px 18px; }
+  .dlg h2 { margin: 0; font-size: 17px; }
+  .dlg .scroll { overflow: auto; padding-top: 0; }
+  .dlg table { margin-top: 0; }
+  .dlg td, .dlg th { cursor: default; position: static; }
+  .tot { font-weight: 700; }
+  .x { background: none; border: none; color: var(--muted); font-size: 18px; padding: 0 6px; }
+  @media (max-width: 800px) { .hide-sm { display: none; } header, .controls, .wrap { padding-left: 12px; padding-right: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lib Staff Catalog Search</h1>
+  <span class="meta" id="meta"></span>
+</header>
+
+<div class="controls" id="controls">
+  <div class="row">
+    <input type="search" id="q" placeholder="Search name, brand, item #, UPC…  (e.g. “lavender soap”, 244261)" autofocus>
+    <input type="text" id="brand" list="brands" placeholder="Brand">
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="sec" aria-label="Section" hidden><option value="">All sections</option></select>
+    <datalist id="brands"></datalist>
+    <input type="number" class="pr" id="pmin" min="0" step="0.01" placeholder="Min $">
+    <input type="number" class="pr" id="pmax" min="0" step="0.01" placeholder="Max $">
+  </div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="onSale"> On sale</label>
+    <label class="chk"><input type="checkbox" id="onlyNew"> New items</label>
+    <span id="flags" class="row" style="gap:6px"></span>
+    <label class="dim">Sort: <select id="sortSel">
+      <option value="n|1">Product A–Z</option><option value="n|-1">Product Z–A</option>
+      <option value="pr|1">Price low → high</option><option value="pr|-1">Price high → low</option>
+      <option value="b|1">Brand A–Z</option><option value="c|1">Category A–Z</option>
+      <option value="id|1">Item # low → high</option><option value="id|-1">Item # high → low</option>
+    </select></label>
+    <label class="dim">Show: <select id="pageSize">
+      <option value="25" selected>25</option><option value="50">50</option><option value="100">100</option>
+      <option value="250">250</option><option value="0">View all</option>
+    </select></label>
+    <button id="reset">Reset</button>
+    <button id="csv">Export list (CSV)</button>
+    <span class="count" id="count"></span>
+    <label class="dim push">Your name: <input type="text" id="who" placeholder="goes in the Who column" maxlength="40" autocomplete="name" style="width:170px"></label>
+    <button id="orderBtn" class="primary">Order sheet (0)</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead><tr id="head"></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <div class="more" id="more"></div>
+  <div class="pager" id="pager"></div>
+</div>
+
+<dialog id="dlg">
+  <div class="dlg">
+    <div class="row">
+      <h2>Order sheet</h2>
+      <span class="dim" id="whoShow"></span>
+      <button class="x push" id="dlgClose" title="Close">✕</button>
+    </div>
+    <div class="scroll"><table><thead><tr>
+      <th>Stock #</th><th>Manufacturer</th><th>Product</th><th class="num">Qty</th><th class="num">Price each</th><th class="num">Total</th><th></th>
+    </tr></thead><tbody id="obody"></tbody></table></div>
+    <div class="row">
+      <span class="tot" id="ototal"></span>
+      <button id="clear" class="push">Clear all</button>
+      <button id="copy">Copy for email</button>
+      <button id="dl" class="primary">Download order sheet (.xls)</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="xlsx.full.min.js"></script>
+<script src="data.js"></script>
+<script>
+const D = window.CATALOG_DATA;
+const $ = (id) => document.getElementById(id);
+const money = (n) => (n == null ? '' : '$' + n.toFixed(2));
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlabel = (k) => { const [y, m] = k.split('-'); return MONTHS[+m - 1] + ' ' + y; };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FLAGNAME = D.flags;
+let PAGE = 25, page = 0; // rows per page (0 = all)
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+
+// ---- prepare ----
+const saleMonths = D.sources.filter((s) => s.type === 'sale').map((s) => s.key).sort().reverse();
+const latest = D.latestSale;
+for (const p of D.products) {
+  p._hay = [p.id, p.n, p.pn, p.b, p.c, p.sc, p.ln, p.g, p.u, p.u && p.u.replace(/-/g, '')].filter(Boolean).join(' ').toLowerCase();
+  p._sale = null;
+  for (const e of p.sl || []) if (e.sale != null && e.m === latest) p._sale = e;
+  p._price = p._sale ? p._sale.sale : p.p;       // the one price we show: sale price if on sale, else wholesale
+  p._isNew = !!(p.nw || (p.sl || []).some((e) => e.kind === 'new' && e.m === latest));
+}
+const byId = new Map(D.products.map((p) => [p.id, p]));
+
+// ---- header meta ----
+const ann = D.sources.find((s) => s.type === 'annual');
+$('meta').textContent = (ann ? `Annual ${ann.label}` : 'No annual catalog') +
+  (saleMonths.length ? ` · Sale: ${mlabel(latest)}` : '') + ` · Built ${new Date(D.generated).toLocaleDateString()}`;
+
+// ---- filter inputs ----
+const uniq = (k) => [...new Set(D.products.map((p) => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+$('brands').innerHTML = uniq('b').map((b) => `<option value="${esc(b)}">`).join('');
+// Category = broad department; Section = the catalog's own section/heading within it (shown once a category is picked)
+const countBy = (arr, f) => arr.reduce((m, p) => (m[f(p)] = (m[f(p)] || 0) + 1, m), {});
+const catCounts = countBy(D.products, (p) => p.c);
+$('cat').innerHTML = '<option value="">All categories</option>' + Object.keys(catCounts)
+  .sort((a, b) => (a === 'Other') - (b === 'Other') || a.localeCompare(b))
+  .map((c) => `<option value="${esc(c)}">${esc(c)} (${catCounts[c].toLocaleString()})</option>`).join('');
+function fillSections() {
+  const c = $('cat').value;
+  $('sec').hidden = !c;
+  if (!c) { $('sec').value = ''; return; }
+  const m = countBy(D.products.filter((p) => p.c === c && p.sc), (p) => p.sc);
+  $('sec').innerHTML = '<option value="">All sections</option>' + Object.keys(m).sort((a, b) => a.localeCompare(b))
+    .map((s) => `<option value="${esc(s)}">${esc(s)} (${m[s]})</option>`).join('');
+}
+const present = new Set(D.products.flatMap((p) => p.f || []));
+$('flags').innerHTML = Object.entries(FLAGNAME).filter(([k]) => present.has(k))
+  .map(([k, v]) => `<label class="chk"><input type="checkbox" data-flag="${k}"> ${v}</label>`).join('');
+
+// ---- order state: { [id]: qty } ----
+let order = store.get('catalog-order', {});
+order = Object.fromEntries(Object.entries(order).filter(([id, q]) => byId.has(+id) && q > 0));
+// Name for the Who column: keep letters/digits/space and . ' - , only; collapse spaces; max 40.
+// Anything else is dropped, and leading characters Excel treats as formulas can never survive.
+const cleanName = (s) => String(s ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} .,'’-]/gu, '').replace(/\s+/g, ' ').replace(/^[\s.,'’-]+/, '').trim().slice(0, 40);
+$('who').value = cleanName(store.get('catalog-who', ''));
+const who = () => cleanName($('who').value);
+const orderLines = () => Object.entries(order).map(([id, q]) => ({ p: byId.get(+id), q })).filter((l) => l.p)
+  .sort((a, b) => a.p.b.localeCompare(b.p.b) || a.p.n.localeCompare(b.p.n));
+function saveOrder() {
+  store.set('catalog-order', order);
+  const lines = orderLines();
+  const tot = lines.reduce((s, l) => s + l.q * l.p._price, 0);
+  $('orderBtn').textContent = `Order sheet (${lines.length}${lines.length ? ' · ' + money(tot) : ''})`;
+}
+function setQty(id, q) { q = Math.max(0, Math.floor(+q) || 0); if (q) order[id] = q; else delete order[id]; saveOrder(); }
+
+// ---- columns ----
+const COLS = [
+  { k: 'q', t: 'Qty', nosort: true },
+  { k: 'id', t: 'Item #', num: true, v: (p) => p.id },
+  { k: 'n', t: 'Product', v: (p) => p.n.toLowerCase() },
+  { k: 'b', t: 'Brand', cls: 'hide-sm', v: (p) => p.b.toLowerCase() },
+  { k: 'c', t: 'Category', cls: 'hide-sm', v: (p) => p.c.toLowerCase() },
+  { k: 'cs', t: 'Case', num: true, cls: 'hide-sm', v: (p) => p.cs ?? -1 },
+  { k: 'pr', t: 'Price', num: true, v: (p) => p._price },
+];
+let sortKey = 'n', sortDir = 1, openId = null;
+$('head').innerHTML = COLS.map((c) => `<th class="${c.num ? 'num' : ''} ${c.cls || ''}" data-k="${c.k}">${c.t}${c.nosort ? '' : '<span class="arr">▲</span>'}</th>`).join('');
+$('head').addEventListener('click', (e) => {
+  const th = e.target.closest('th'); if (!th || th.dataset.k === 'q') return;
+  const k = th.dataset.k;
+  if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; }
+  page = 0; render();
+});
+
+// ---- filtering ----
+let result = [];
+function apply() {
+  const terms = $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const brand = $('brand').value.trim().toLowerCase();
+  const cat = $('cat').value, sec = $('sec').value;
+  const pmin = parseFloat($('pmin').value), pmax = parseFloat($('pmax').value);
+  const onSale = $('onSale').checked, onlyNew = $('onlyNew').checked;
+  const flags = [...document.querySelectorAll('[data-flag]:checked')].map((x) => x.dataset.flag);
+  result = D.products.filter((p) => {
+    for (const t of terms) if (!p._hay.includes(t)) return false;
+    if (brand && !p.b.toLowerCase().includes(brand)) return false;
+    if (cat && p.c !== cat) return false;
+    if (sec && p.sc !== sec) return false;
+    if (!isNaN(pmin) && p._price < pmin) return false;
+    if (!isNaN(pmax) && p._price > pmax) return false;
+    if (onSale && !p._sale) return false;
+    if (onlyNew && !p._isNew) return false;
+    for (const f of flags) if (!(p.f || []).includes(f)) return false;
+    return true;
+  });
+  const col = COLS.find((c) => c.k === sortKey);
+  result.sort((a, b) => {
+    const x = col.v(a), y = col.v(b);
+    return (x < y ? -1 : x > y ? 1 : 0) * sortDir || (a.n < b.n ? -1 : 1);
+  });
+}
+
+// ---- render ----
+function render() {
+  apply();
+  document.querySelectorAll('#head th').forEach((th) => {
+    const on = th.dataset.k === sortKey; th.classList.toggle('sorted', on);
+    const a = th.querySelector('.arr'); if (a) a.textContent = on && sortDir < 0 ? '▼' : '▲';
+  });
+  $('count').textContent = `${result.length.toLocaleString()} product${result.length === 1 ? '' : 's'}`;
+  const pages = PAGE ? Math.max(1, Math.ceil(result.length / PAGE)) : 1;
+  page = Math.min(page, pages - 1);
+  const start = PAGE ? page * PAGE : 0;
+  const slice = PAGE ? result.slice(start, start + PAGE) : result;
+  const sv = `${sortKey}|${sortDir}`; if ([...$('sortSel').options].some((o) => o.value === sv)) $('sortSel').value = sv;
+  let html = '';
+  for (const p of slice) {
+    const q = order[p.id] || 0;
+    html += `<tr class="item${q ? ' picked' : ''}" data-id="${p.id}">
+      <td><input class="qty" type="number" min="0" step="1" inputmode="numeric" value="${q || ''}" placeholder="0" aria-label="Quantity for ${p.id}"></td>
+      <td class="num">${p.id}</td>
+      <td><span class="pname">${esc(p.n)}</span>${p._sale ? '<span class="badge b-sale">SALE</span>' : ''}${p._isNew ? '<span class="badge b-new">NEW</span>' : ''}
+        ${p.g ? `<div class="sub">${esc(p.g)}</div>` : ''}</td>
+      <td class="hide-sm">${esc(p.b)}</td><td class="hide-sm">${esc(p.c)}${p.sc ? `<div class="sub">${esc(p.sc)}</div>` : ''}</td>
+      <td class="num hide-sm">${p.cs ?? ''}</td>
+      <td class="num ${p._sale ? 'sale' : ''}">${money(p._price)}${p.ea ? '<span class="dim">*</span>' : ''}</td>
+    </tr>`;
+    if (openId === p.id) html += detail(p);
+  }
+  $('body').innerHTML = html || `<tr><td colspan="${COLS.length}" class="empty">No matches. Try fewer words or clear a filter.</td></tr>`;
+  $('pager').innerHTML = !result.length ? '' : pages > 1
+    ? `<button data-pg="-1" ${page === 0 ? 'disabled' : ''}>← Prev</button><span>Showing ${start + 1}–${Math.min(start + PAGE, result.length)} of ${result.length.toLocaleString()} · page ${page + 1} of ${pages}</span><button data-pg="1" ${page >= pages - 1 ? 'disabled' : ''}>Next →</button>`
+    : `<span>Showing all ${result.length.toLocaleString()}</span>`;
+}
+$('pager').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pg]'); if (!b) return;
+  page += +b.dataset.pg; render(); scrollTo({ top: 0 });
+});
+$('pageSize').addEventListener('change', () => { PAGE = +$('pageSize').value; page = 0; render(); });
+$('sortSel').addEventListener('change', () => { [sortKey, sortDir] = $('sortSel').value.split('|'); sortDir = +sortDir; page = 0; render(); });
+function detail(p) {
+  const sales = (p.sl || []).slice().sort((a, b) => b.m.localeCompare(a.m));
+  const f = (p.f || []).map((k) => FLAGNAME[k]).join(', ') || '—';
+  const sl = sales.map((e) => `${mlabel(e.m)} — ${e.kind === 'special' ? `special ${money(e.sale)}${e.promo ? ` (${e.promo}% off promo)` : ''}` : e.kind === 'closeout' ? `closeout ${money(e.sale ?? e.price)}` : `new item listing ${money(e.price)}`} · p.${e.page}`).join('<br>') || '—';
+  return `<tr class="detail"><td colspan="${COLS.length}"><div class="dgrid">
+    <div><b>UPC</b>${esc(p.u || '—')}</div>
+    <div><b>Regular wholesale</b>${money(p.p)}</div>
+    <div><b>SRP</b>${money(p.s)}</div>
+    <div><b>Attributes</b>${esc(f)}</div>
+    <div><b>Annual catalog page</b>${p.pg ? 'p. ' + p.pg : '—'}</div>
+    <div><b>Catalog name</b>${esc(p.pn || '—')}</div>
+    <div style="grid-column:1/-1"><b>Sale appearances</b>${sl}</div>
+    ${p.bk ? '<div style="grid-column:1/-1" class="dim">Bulk section item: the catalog lists price per 1 lb. unless noted — check the annual catalog page for this item’s unit.</div>' : ''}
+    ${p.ea ? '<div style="grid-column:1/-1" class="dim">* This is a case/display item; the catalog also lists a per-each price. Check the catalog page.</div>' : ''}
+  </div></td></tr>`;
+}
+
+// ---- events ----
+let timer;
+for (const id of ['q', 'brand', 'pmin', 'pmax']) $(id).addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { page = 0; render(); }, 120); });
+$('cat').addEventListener('change', () => { fillSections(); page = 0; render(); });
+$('sec').addEventListener('change', () => { page = 0; render(); });
+for (const id of ['onSale', 'onlyNew']) $(id).addEventListener('change', () => { page = 0; render(); });
+$('flags').addEventListener('change', () => { page = 0; render(); });
+$('body').addEventListener('click', (e) => {
+  if (e.target.closest('.qty')) return;
+  const tr = e.target.closest('tr.item'); if (!tr) return;
+  const id = +tr.dataset.id; openId = openId === id ? null : id; render();
+});
+// qty edits: update state without re-rendering (keeps focus while typing)
+$('body').addEventListener('input', (e) => {
+  const inp = e.target.closest('.qty'); if (!inp) return;
+  const tr = inp.closest('tr.item'); setQty(+tr.dataset.id, inp.value);
+  tr.classList.toggle('picked', !!order[tr.dataset.id]);
+});
+$('reset').onclick = () => {
+  for (const id of ['q', 'brand', 'cat', 'pmin', 'pmax']) $(id).value = '';
+  fillSections();
+  $('onSale').checked = false; $('onlyNew').checked = false;
+  document.querySelectorAll('[data-flag]').forEach((x) => (x.checked = false));
+  sortKey = 'n'; sortDir = 1; page = 0; openId = null; render();
+};
+const download = (blobParts, name, type) => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(blobParts, { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('csv').onclick = () => {
+  const cell = (v) => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const lines = [['Item #', 'Manufacturer', 'Product', 'Category', 'UPC', 'Case', 'Price', 'On sale'].join(',')];
+  for (const p of result) lines.push([p.id, p.b, p.n, p.c, p.u, p.cs, p._price, p._sale ? 'yes' : ''].map(cell).join(','));
+  download(['﻿' + lines.join('\r\n')], 'catalog-search.csv', 'text/csv');
+};
+const fit = () => document.documentElement.style.setProperty('--hdr', $('controls').offsetHeight + 'px');
+addEventListener('resize', fit); fit();
+
+// ---- order sheet dialog ----
+function renderOrder() {
+  const lines = orderLines();
+  $('obody').innerHTML = lines.map(({ p, q }) => `<tr data-id="${p.id}">
+    <td>${p.id}</td><td>${esc(p.b)}</td><td>${esc(p.n)}${p._sale ? '<span class="badge b-sale">SALE</span>' : ''}</td>
+    <td class="num"><input class="qty" type="number" min="0" step="1" value="${q}"></td>
+    <td class="num ${p._sale ? 'sale' : ''}">${money(p._price)}</td><td class="num">${money(q * p._price)}</td>
+    <td><button class="x" data-rm="${p.id}" title="Remove">✕</button></td></tr>`).join('') ||
+    '<tr><td colspan="7" class="empty">Nothing yet. Type a quantity in the Qty column of any product.</td></tr>';
+  const tot = lines.reduce((s, l) => s + l.q * l.p._price, 0);
+  $('ototal').textContent = lines.length ? `${lines.length} item${lines.length > 1 ? 's' : ''} · ${money(tot)} before tax/shipping` : '';
+  $('dl').disabled = $('copy').disabled = !lines.length;
+}
+function showWho() { $('whoShow').textContent = who() ? `Who: ${who()}` : 'Enter your name at the top of the page — it goes in the Who column.'; }
+$('orderBtn').onclick = () => { $('who').value = who(); store.set('catalog-who', $('who').value); showWho(); renderOrder(); $('dlg').showModal(); };
+$('dlgClose').onclick = () => { $('dlg').close(); render(); };
+$('dlg').addEventListener('close', render);
+$('who').addEventListener('input', () => store.set('catalog-who', who()));
+$('who').addEventListener('blur', () => { $('who').value = who(); });
+$('obody').addEventListener('change', (e) => {
+  const inp = e.target.closest('.qty'); if (!inp) return;
+  setQty(+inp.closest('tr').dataset.id, inp.value); renderOrder();
+});
+$('obody').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rm]'); if (!b) return; setQty(+b.dataset.rm, 0); renderOrder();
+});
+$('clear').onclick = () => { if (confirm('Remove everything from the order sheet?')) { order = {}; saveOrder(); renderOrder(); } };
+$('copy').onclick = async () => {
+  const lines = orderLines();
+  const txt = lines.map(({ p, q }) => [who(), p.id, p.b, p.n, q, p._price.toFixed(2)].join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copied ✓'; }
+  catch { prompt('Copy these rows:', txt); }
+  setTimeout(() => ($('copy').textContent = 'Copy for email'), 1500);
+};
+// Builds a sheet matching the order-sheet template: Who | stock # | MANUFACTURER | Product | quantity | price per each | totals | taxable total | tax | shipping | individual total
+$('dl').onclick = () => {
+  const lines = orderLines(), whoName = who();
+  const first = 3, n = Math.max(lines.length, 13), last = first + n - 1, tot = last + 1;
+  const ws = {};
+  const put = (a, o) => (ws[a] = o);
+  ['Who', 'stock #', 'MANUFACTURER', 'Product', 'quantity', 'price per each', 'totals', 'taxable total', 'tax', 'shipping', 'individual  total']
+    .forEach((h, i) => put(String.fromCharCode(65 + i) + '2', { t: 's', v: h }));
+  for (let i = 0; i < n; i++) {
+    const r = first + i, l = lines[i];
+    if (l) {
+      put('A' + r, { t: 's', v: whoName });
+      put('B' + r, { t: 'n', v: l.p.id, z: '0' });
+      put('C' + r, { t: 's', v: l.p.b });
+      put('D' + r, { t: 's', v: l.p.n });
+      put('E' + r, { t: 'n', v: l.q });
+      put('F' + r, { t: 'n', v: l.p._price, z: '0.00' });
+    }
+    put('G' + r, { t: 'n', f: `E${r}*F${r}`, v: l ? l.q * l.p._price : 0, z: '0.00_);[Red]\\(0.00\\)' });
+    put('I' + r, { t: 'n', f: `H${r}*0.07`, v: 0, z: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)' });
+  }
+  const sum = lines.reduce((s, l) => s + l.q * l.p._price, 0);
+  put('G' + tot, { t: 'n', f: `SUM(G${first}:G${last})`, v: sum, z: '0.00_);[Red]\\(0.00\\)' });
+  put('I' + tot, { t: 'n', f: `SUM(I${first}:I${last})`, v: 0, z: '"$"#,##0.00_);[Red]\\("$"#,##0.00\\)' });
+  put('J' + tot, { t: 'n', v: 0, z: '"$"#,##0.00' });
+  put('K' + tot, { t: 'n', f: `SUM(G${tot}:J${tot})`, v: sum, z: '0.00' });
+  ws['!ref'] = `A1:K${tot}`;
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 10 } }];
+  ws['!cols'] = [10, 10, 24, 54, 9, 13, 10, 13, 9, 10, 16].map((w) => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  const d = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `order sheet ${whoName ? whoName.replace(/[^\w -]/g, '') + ' ' : ''}${d}.xls`, { bookType: 'biff8' });
+};
+
+saveOrder();
+render();
+</script>
+</body>
+</html>
+

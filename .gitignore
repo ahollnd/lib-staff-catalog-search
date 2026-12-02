@@ -1,0 +1,11 @@
+node_modules/
+.cache/
+
+# source catalog files (large; the built app/data.js is what gets published)
+*.pdf
+*.xlsx
+*.xls
+*_products.json
+*_facet_summary.json
+
+.claude/settings.local.json
